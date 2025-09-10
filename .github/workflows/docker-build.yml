@@ -12,12 +12,12 @@ on:
           - all
           - airflow-chrome
   push:
-    branches: [ main ]
+    branches: [ master ]
     paths:
       - 'images/**'
       - '.github/workflows/docker-build.yml'
   pull_request:
-    branches: [ main ]
+    branches: [ master ]
     paths:
       - 'images/**'
       - '.github/workflows/docker-build.yml'
@@ -48,7 +48,7 @@ jobs:
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
+        password: ${{ secrets.DOCKER_TOKEN }}
 
     - name: Extract metadata
       id: meta
