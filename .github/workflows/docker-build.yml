@@ -1,0 +1,87 @@
+name: Build and Push Docker Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'Image to build (or "all" for all images)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - airflow-chrome
+  push:
+    branches: [ main ]
+    paths:
+      - 'images/**'
+      - '.github/workflows/docker-build.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'images/**'
+      - '.github/workflows/docker-build.yml'
+
+env:
+  REGISTRY: docker.io
+  NAMESPACE: wilkobets
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [airflow-chrome]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      with:
+        platforms: linux/arm64
+
+    - name: Login to Docker Hub
+      if: github.event_name != 'pull_request'
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/airflow-chrome
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+
+    - name: Check if image should be built
+      id: should_build
+      run: |
+        if [[ "${{ github.event.inputs.image }}" == "all" ]] || [[ "${{ github.event.inputs.image }}" == "${{ matrix.image }}" ]] || [[ "${{ github.event_name }}" != "workflow_dispatch" ]]; then
+          echo "build=true" >> $GITHUB_OUTPUT
+        else
+          echo "build=false" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Build and push Docker image
+      if: steps.should_build.outputs.build == 'true'
+      uses: docker/build-push-action@v5
+      with:
+        context: ./images/${{ matrix.image }}
+        platforms: linux/arm64
+        push: ${{ github.event_name != 'pull_request' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Image digest
+      if: steps.should_build.outputs.build == 'true'
+      run: echo ${{ steps.build.outputs.digest }}
