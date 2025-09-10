@@ -14,12 +14,12 @@ RUN apt-get update && \
 # Verify ChromeDriver installation
 RUN chromedriver --version
 
+# Switch back to airflow user before installing Python packages
+USER airflow
+
 # Install Python dependencies for web scraping tasks
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
-
-# Switch back to airflow user
-USER airflow
 
 # Set environment variables for Chrome
 ENV CHROME_BIN=/usr/bin/chromium
